@@ -23,7 +23,7 @@ services:
       KC_HOSTNAME: ${KC_HOSTNAME}
       KC_HTTP_ENABLED: true
       KC_PROXY_HEADERS: xforwarded
-      KC_FEATURES: scripts
+      KC_FEATURES: ${KC_FEATURES:-scripts}
     depends_on:
       keycloak_postgres:
         condition: service_healthy
