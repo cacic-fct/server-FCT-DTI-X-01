@@ -1,6 +1,6 @@
 services:
   typesense:
-    image: typesense/typesense:28.0
+    image: typesense/typesense:30.0
     restart: always
     volumes:
       - /home/shared/docker-data/typesense/data:/data
