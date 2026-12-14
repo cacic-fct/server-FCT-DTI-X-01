@@ -22,7 +22,8 @@ services:
       - /home/shared/docker-data/seaweedfs/data/volume:/data
     command: >
       volume
-      -mserver="master:9333"
+      -ip=volume
+      -master="master:9333"
       -ip.bind=0.0.0.0
       -port=8080
       -metricsPort=9325
@@ -43,11 +44,11 @@ services:
       - ./etc/seaweed/filer.toml:/etc/seaweed/filer.toml:ro
     command: >
       filer
+      -ip=filer
       -master="master:9333"
       -ip.bind=0.0.0.0
       -metricsPort=9326
     networks:
-      - traefik
       - postgres_network
       - default
 
@@ -63,7 +64,7 @@ services:
     command: >
       admin
       -port=23646
-      -masters="master:9333"
+      -master="master:9333"
       -adminUser=admin
       -adminPassword=${SEAWEED_ADMIN_PASSWORD}
       -dataDir="/var/lib/seaweedfs-admin"
@@ -94,6 +95,7 @@ services:
     command: >
       -v=4
       s3
+      -ip=s3
       -filer="filer:8888"
       -ip.bind=0.0.0.0
       -port=8333
