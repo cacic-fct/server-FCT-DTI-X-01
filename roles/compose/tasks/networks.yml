@@ -13,9 +13,25 @@
 
 - name: Create missing external Docker networks
   ansible.builtin.command:
-    argv: "{{ ['docker', 'network', 'create'] + (['--internal'] if (item.item.internal | default(false) | bool) else []) + [item.item.name | default(item.item)] }}"
+    argv: >-
+      {{ ['docker', 'network', 'create']
+         + (['--internal'] if item.item.internal | default(false) | bool else [])
+         + (['--subnet', item.item.subnet] if item.item.subnet is defined else [])
+         + [item.item.name | default(item.item)] }}
   loop: "{{ docker_network_inspect.results }}"
   when: item.rc != 0
+
+- name: Verify pinned Docker network subnets
+  ansible.builtin.assert:
+    that:
+      - item.item.subnet in ((item.stdout | from_json | first).IPAM.Config | map(attribute='Subnet') | list)
+    fail_msg: >-
+      Docker network {{ item.item.name }} does not use {{ item.item.subnet }}.
+      Check the trusted proxy settings before scheduling a network migration.
+  loop: "{{ docker_network_inspect.results }}"
+  when:
+    - item.rc == 0
+    - item.item.subnet is defined
 
 - name: Verify scoped M2M networks are internal
   ansible.builtin.assert:

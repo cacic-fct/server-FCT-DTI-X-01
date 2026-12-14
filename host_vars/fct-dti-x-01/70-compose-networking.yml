@@ -1,6 +1,7 @@
 ---
 compose_networks:
-  - traefik
+  - name: traefik
+    subnet: 172.18.0.0/16
   - prometheus
   - smtp
   - name: cacic-m2m-event-account
