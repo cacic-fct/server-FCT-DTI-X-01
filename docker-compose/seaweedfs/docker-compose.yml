@@ -41,7 +41,7 @@ services:
     volumes:
       - /home/shared/docker-data/seaweedfs/data/filer:/data
       - ./etc/seaweed/security.toml:/etc/seaweed/security.toml:ro
-      - ./etc/seaweed/filer.toml:/etc/seaweed/filer.toml:ro
+      - ./etc/seaweed/filer.toml:/etc/seaweedfs/filer.toml:ro
     command: >
       filer
       -ip=filer
