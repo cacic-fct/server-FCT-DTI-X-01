@@ -2,6 +2,9 @@
 - name: Deploy compose project
   environment:
     COMPOSE_PARALLEL_LIMIT: "{{ compose_parallel_limit | default(1) }}"
+    TRAEFIK_STATIC_CONFIG_SHA256: >-
+      {{ lookup('ansible.builtin.file', playbook_dir + '/docker-compose/traefik/traefik.yml', rstrip=False) | hash('sha256')
+        if compose_project == 'traefik' else '' }}
   block:
     - name: Announce compose project deployment
       ansible.builtin.debug:

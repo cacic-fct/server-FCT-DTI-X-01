@@ -89,6 +89,22 @@ jobs:
       - name: Validate Docker Compose projects
         run: ./scripts/validate-compose-config.sh
 
+      - name: Boot Traefik with its static configuration
+        run: |
+          image=$(docker compose --project-directory docker-compose/traefik config --no-env-resolution --images)
+          container=$(docker run --detach --pull always --network none --tmpfs /letsencrypt \
+            --mount "type=bind,source=$PWD/docker-compose/traefik/traefik.yml,target=/etc/traefik/traefik.yml,readonly" \
+            "$image" --configFile=/etc/traefik/traefik.yml)
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          for attempt in {1..20}; do
+            if docker exec "$container" wget -q -T 1 -O /dev/null http://127.0.0.1:8899/metrics 2>/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs "$container"
+          exit 1
+
   promote-production:
     name: Promote main to production branch
     runs-on: ubuntu-latest

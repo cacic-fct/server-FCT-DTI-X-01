@@ -20,86 +20,7 @@ services:
       - .env
 
     command:
-      # Comente novamente após o debugging
-      # - "--log.level=DEBUG"
-
-      # Matenha api.insecure=false para não expor a API do Traefik para o público
-      - "--api.insecure=false"
-      - "--api.dashboard=true"
-      - "--providers.docker=true"
-      # Mantenha exposedbydefault=false para que o Traefik não exponha todos os containers automaticamente
-      # Dessa forma, apenas os containers com a label traefik.enable=true serão expostos
-      - "--providers.docker.exposedbydefault=false"
-      - "--providers.docker.network=traefik"
-      - "--providers.file.directory=/providers"
-      - "--providers.file.watch=true"
-
-      # HTTP
-      - "--entrypoints.web.address=:80"
-      # Sempre redireciona para HTTPS
-      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
-      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
-      - "--entrypoints.web.http.redirections.entrypoint.permanent=true"
-        ## Middlewares comuns para todos os serviços
-      - "--entrypoints.web.http.middlewares=compress@file,ratelimit@file,security-headers@file,crowdsec@file"
-
-      # HTTPS
-      - "--entrypoints.websecure.address=:443"
-      - "--entrypoints.websecure.asdefault=true"
-      - "--entrypoints.websecure.http.tls.certresolver=letsencrypt"
-      - "--entrypoints.websecure.http.tls.domains[0].main=cacic.com.br"
-      - "--entrypoints.websecure.http.tls.domains[0].sans=*.cacic.com.br"
-      - "--entrypoints.websecure.http.tls.domains[1].main=cacic.dev.br"
-      - "--entrypoints.websecure.http.tls.domains[1].sans=*.cacic.dev.br"
-      - "--entrypoints.websecure.http.tls.domains[2].main=fctapp.cacic.dev.br"
-      - "--entrypoints.websecure.http.tls.domains[2].sans=*.fctapp.cacic.dev.br"
-      - "--entrypoints.websecure.http3=true"
-      - "--entrypoints.websecure.http.middlewares=errorpages-unavailable@docker,compress@file,ratelimit@file,security-headers@file,crowdsec@file"
-      # https://github.com/traefik/traefik/wiki/respondingTimeouts-for-applications
-      - "--entrypoints.websecure.transport.respondingtimeouts.readtimeout=0s"
-
-      ## Confiar nos IPs enviados pelo proxy Cloudflare
-      ### https://www.cloudflare.com/ips/
-      ### Last updated: Sep 28, 2023
-      - "--entrypoints.websecure.forwardedheaders.trustedips=173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32"
-
-      # Métricas Prometheus/Grafana
-      - "--metrics.prometheus=true"
-      - "--metrics.prometheus.buckets=0.1,0.3,1.2,5.0"
-      - "--metrics.prometheus.addentrypointslabels=true"
-      - "--metrics.prometheus.addserviceslabels=true"
-      - "--entrypoints.metrics.address=:8899"
-      - "--metrics.prometheus.entrypoint=metrics"
-
-      # Precisa ser DNS Challenge, pois o proxy do Cloudflare não deixa o HTTP Challenge funcionar
-      - "--certificatesresolvers.letsencrypt.acme.dnschallenge=true"
-      - "--certificatesresolvers.letsencrypt.acme.dnschallenge.provider=cloudflare"
-      - "--certificatesresolvers.letsencrypt.acme.email=letsencrypt@cacic.com.br"
-      - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
-
-      # ACME HTTP-01 para nomes DNS fora da zona administrada pela Cloudflare.
-      - "--certificatesresolvers.letsencrypt-http.acme.httpchallenge=true"
-      - "--certificatesresolvers.letsencrypt-http.acme.httpchallenge.entrypoint=web"
-      - "--certificatesresolvers.letsencrypt-http.acme.email=letsencrypt@cacic.com.br"
-      - "--certificatesresolvers.letsencrypt-http.acme.storage=/letsencrypt/acme-http.json"
-
-      # ACME HTTP-01 para certificado do IP público.
-      # Certificados de IP do Let's Encrypt exigem o perfil shortlived.
-      - "--certificatesresolvers.letsencrypt-ip-http.acme.httpchallenge=true"
-      - "--certificatesresolvers.letsencrypt-ip-http.acme.httpchallenge.entrypoint=web"
-      - "--certificatesresolvers.letsencrypt-ip-http.acme.profile=shortlived"
-      - "--certificatesresolvers.letsencrypt-ip-http.acme.disablecommonname=true"
-      - "--certificatesresolvers.letsencrypt-ip-http.acme.certificatesduration=160"
-      - "--certificatesresolvers.letsencrypt-ip-http.acme.email=letsencrypt@cacic.com.br"
-      - "--certificatesresolvers.letsencrypt-ip-http.acme.storage=/letsencrypt/acme-ip.json"
-
-      # Plugins
-      - "--accesslog=true"
-      - "--accesslog.filepath=/var/log/traefik/access.log"
-      - "--experimental.plugins.crowdsec-bouncer-traefik-plugin.modulename=github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin"
-      - "--experimental.plugins.crowdsec-bouncer-traefik-plugin.version=v1.6.0"
-      - "--experimental.plugins.sablier.modulename=github.com/sablierapp/sablier-traefik-plugin"
-      - "--experimental.plugins.sablier.version=v1.4.0"
+      - "--configFile=/etc/traefik/traefik.yml"
 
     ports:
       - "80:80/tcp"
@@ -110,6 +31,12 @@ services:
       - "/var/run/docker.sock:/var/run/docker.sock:ro"
       - "./letsencrypt:/letsencrypt"
       - "./providers:/providers:ro"
+      - type: bind
+        source: ./traefik.yml
+        target: /etc/traefik/traefik.yml
+        read_only: true
+        bind:
+          create_host_path: false
       - "/home/shared/docker-data/crowdsec/traefikLogs:/var/log/traefik"
       - "/home/shared/docker-data/cacic-error-pages/html/ban.html:/error-pages/ban.html:ro"
 
@@ -123,6 +50,8 @@ services:
       - "no-new-privileges:true"
 
     labels:
+      # O deploy Ansible recria o container quando a configuração estática muda.
+      - "br.com.cacic.traefik.static-config-sha256=${TRAEFIK_STATIC_CONFIG_SHA256:-manual}"
       - "traefik.enable=true"
 
       # Dashboard
