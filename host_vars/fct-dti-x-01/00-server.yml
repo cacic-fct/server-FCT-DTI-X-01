@@ -8,3 +8,13 @@ docker_data_root: "{{ shared_root }}/docker-data"
 docker_compose_group: admin
 
 server_require_non_root_ssh_authorized_key: true
+
+server_dns_search_domain: fct.unesp.br
+server_dns_upstreams:
+  - 200.145.181.1
+  - 200.145.6.1
+  - 1.1.1.1
+  - 1.0.0.1
+  - 2801:88:fc7::1
+  - 2606:4700:4700::1111
+  - 2606:4700:4700::1001

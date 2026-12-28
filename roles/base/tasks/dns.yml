@@ -1,0 +1,97 @@
+---
+- name: Inspect the current resolver file
+  ansible.builtin.stat:
+    path: /etc/resolv.conf
+    get_checksum: false
+    get_mime: false
+  register: server_resolver_file
+
+- name: Require a standalone resolver file for openresolv
+  ansible.builtin.assert:
+    that:
+      - not server_resolver_file.stat.islnk | default(false)
+    fail_msg: >-
+      /etc/resolv.conf is a symlink. Identify the resolver service that owns
+      its target before migrating to openresolv.
+
+- name: Install the resolver manager and DNS forwarder
+  ansible.builtin.apt:
+    name:
+      - openresolv
+      - dnsdist
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+    fail_on_autoremove: true
+    lock_timeout: 600
+    policy_rc_d: 101
+  register: server_dns_packages
+  until: server_dns_packages is succeeded
+  retries: "{{ (network_retry_attempts | int) - 1 }}"
+  delay: "{{ network_retry_delay_seconds }}"
+
+- name: Configure preferred upstreams and the campus search domain
+  ansible.builtin.blockinfile:
+    path: /etc/resolvconf.conf
+    marker: "# {mark} ANSIBLE MANAGED FCT DNS"
+    block: |
+      search_domains="{{ server_dns_search_domain }}"
+      name_servers="{{ server_dns_upstreams | join(' ') }}"
+      # Use the openresolv subscriber that exports a flat list of upstreams.
+      dnsmasq_resolv=/run/fct-dns-upstreams.conf
+      # Retain direct fallback for the host and Docker's default bridge.
+      resolv_conf_local_only=NO
+    backup: true
+    validate: /bin/sh -n %s
+  when: not ansible_check_mode or not server_dns_packages.changed
+
+- name: Configure ordered DNS forwarding on loopback
+  ansible.builtin.copy:
+    dest: /etc/dnsdist/dnsdist.conf
+    owner: root
+    group: root
+    mode: "0644"
+    src: dnsdist.conf
+    validate: /usr/bin/dnsdist --check-config -C %s
+    backup: true
+  register: server_dns_forwarder_config
+  when: not ansible_check_mode or not server_dns_packages.changed
+
+- name: Create the DNS forwarder service drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/dnsdist.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  register: server_dns_service_directory
+
+- name: Connect the DNS forwarder service to openresolv
+  ansible.builtin.copy:
+    src: dnsdist-resolver.conf
+    dest: /etc/systemd/system/dnsdist.service.d/resolver.conf
+    owner: root
+    group: root
+    mode: "0644"
+  register: server_dns_service_config
+  when: not ansible_check_mode or not server_dns_service_directory.changed
+
+- name: Update the superseded campus server in the static interface stanza
+  ansible.builtin.replace:
+    path: /etc/network/interfaces
+    regexp: '(^iface ens192 inet static[ \t]*\n(?:^[ \t]+[^\n]*\n)*?^[ \t]+dns-nameservers[ \t]+)200\.145\.181\.1[ \t]+200\.145\.1\.1[ \t]*$'
+    replace: '\g<1>200.145.181.1 200.145.6.1'
+    backup: true
+
+- name: Generate resolver files from the configured and learned DNS settings
+  ansible.builtin.command: /sbin/resolvconf -u
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Enable the DNS forwarder
+  ansible.builtin.systemd_service:
+    name: dnsdist
+    enabled: true
+    daemon_reload: true
+    state: "{{ 'restarted' if server_dns_forwarder_config.changed or server_dns_service_config.changed else 'started' }}"
+  when: not ansible_check_mode or not server_dns_packages.changed
